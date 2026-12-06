@@ -21,4 +21,4 @@ Formato:
 1. Archivos que vas a crear o modificar.
 2. Código de cada archivo.
 3. Tests.
-4. Cómo verificar: `npm test` y `npm run lint`. Mensaje de commit (Conventional Commits).
+4. Cómo verificar: `npm test` y `npm run lint`. Mensaje de commit.
