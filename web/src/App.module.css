@@ -1,0 +1,10 @@
+.aplicacion {
+  min-height: 100vh;
+  padding: 3rem 1.5rem;
+}
+
+@media (max-width: 640px) {
+  .aplicacion {
+    padding: 2rem 1rem;
+  }
+}
