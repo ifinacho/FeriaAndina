@@ -1,0 +1,45 @@
+.catalogo {
+  width: min(100%, 1120px);
+  margin: 0 auto;
+}
+
+.encabezado {
+  margin-bottom: 2rem;
+}
+
+.eyebrow {
+  margin: 0 0 0.5rem;
+  color: #627b4a;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.encabezado h1 {
+  margin: 0;
+  color: #28251f;
+  font-size: clamp(2rem, 5vw, 3rem);
+  line-height: 1.1;
+}
+
+.productos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mensaje,
+.error {
+  margin: 0;
+  padding: 1rem 1.25rem;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.error {
+  color: #9f382f;
+}
