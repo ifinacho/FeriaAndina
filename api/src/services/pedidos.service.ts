@@ -1,7 +1,10 @@
 import type { PoolClient } from "pg";
 import { pool } from "../db/pool";
 import { HttpError } from "../errors/http-error";
-import type { NuevoPedido } from "../validations/pedidos.validation";
+import type {
+  ItemNuevoPedido,
+  NuevoPedido,
+} from "../validations/pedidos.validation";
 import { calcularTotal, itemsSinStock } from "./pedidos.reglas";
 
 interface ProductoFila {
@@ -47,6 +50,26 @@ async function buscarProductos(
   return resultado.rows;
 }
 
+async function descontarStock(
+  cliente: PoolClient,
+  items: ItemNuevoPedido[],
+): Promise<void> {
+  // El UPDATE vuelve a exigir stock suficiente: si otro pedido se llevó las unidades
+  // entre la consulta y este punto, no se descuenta y se responde 409.
+  for (const item of items) {
+    const actualizacion = await cliente.query(
+      `UPDATE productos
+       SET stock = stock - $1::integer
+       WHERE id = $2::integer AND stock >= $1::integer
+       RETURNING id`,
+      [item.cantidad, item.productoId],
+    );
+    if (actualizacion.rowCount === 0) {
+      throw new HttpError(409, `Stock insuficiente para: ${item.productoId}`);
+    }
+  }
+}
+
 async function registrarPedido(
   cliente: PoolClient,
   datos: NuevoPedido,
@@ -78,20 +101,7 @@ async function registrarPedido(
     throw new HttpError(409, `Stock insuficiente para: ${sinStock.join(", ")}`);
   }
 
-  // El UPDATE vuelve a exigir stock suficiente: si otro pedido se llevó las unidades
-  // entre la consulta y este punto, no se descuenta y se responde 409.
-  for (const item of itemsOrdenados) {
-    const descuento = await cliente.query(
-      `UPDATE productos
-       SET stock = stock - $1::integer
-       WHERE id = $2::integer AND stock >= $1::integer
-       RETURNING id`,
-      [item.cantidad, item.productoId],
-    );
-    if (descuento.rowCount === 0) {
-      throw new HttpError(409, `Stock insuficiente para: ${item.productoId}`);
-    }
-  }
+  await descontarStock(cliente, itemsOrdenados);
 
   const items = itemsOrdenados.map((item) => {
     const producto = productos.find((fila) => fila.id === item.productoId);
