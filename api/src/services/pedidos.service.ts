@@ -70,6 +70,41 @@ async function descontarStock(
   }
 }
 
+type ItemPedido = PedidoCreado["items"][number];
+
+async function guardarPedido(
+  cliente: PoolClient,
+  datos: NuevoPedido,
+  items: ItemPedido[],
+  total: number,
+): Promise<PedidoCreado> {
+  const pedido = await cliente.query<PedidoFila>(
+    `INSERT INTO pedidos (cooperativa_id, comprador_nombre, comprador_contacto, total)
+     VALUES ($1, $2, $3, $4)
+     RETURNING id, creado_en`,
+    [datos.cooperativaId, datos.comprador.nombre, datos.comprador.contacto, total],
+  );
+  const { id, creado_en } = pedido.rows[0];
+
+  for (const item of items) {
+    await cliente.query(
+      `INSERT INTO pedido_items (pedido_id, producto_id, cantidad, precio_unitario, descuento)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [id, item.productoId, item.cantidad, item.precioUnitario, item.descuento],
+    );
+  }
+
+  return {
+    id,
+    cooperativaId: datos.cooperativaId,
+    estado: "pendiente",
+    comprador: datos.comprador,
+    items,
+    total,
+    creadoEn: new Date(creado_en).toISOString(),
+  };
+}
+
 async function registrarPedido(
   cliente: PoolClient,
   datos: NuevoPedido,
@@ -117,31 +152,7 @@ async function registrarPedido(
   });
   const total = calcularTotal(items);
 
-  const pedido = await cliente.query<PedidoFila>(
-    `INSERT INTO pedidos (cooperativa_id, comprador_nombre, comprador_contacto, total)
-     VALUES ($1, $2, $3, $4)
-     RETURNING id, creado_en`,
-    [datos.cooperativaId, datos.comprador.nombre, datos.comprador.contacto, total],
-  );
-  const { id, creado_en } = pedido.rows[0];
-
-  for (const item of items) {
-    await cliente.query(
-      `INSERT INTO pedido_items (pedido_id, producto_id, cantidad, precio_unitario, descuento)
-       VALUES ($1, $2, $3, $4, $5)`,
-      [id, item.productoId, item.cantidad, item.precioUnitario, item.descuento],
-    );
-  }
-
-  return {
-    id,
-    cooperativaId: datos.cooperativaId,
-    estado: "pendiente",
-    comprador: datos.comprador,
-    items,
-    total,
-    creadoEn: new Date(creado_en).toISOString(),
-  };
+  return guardarPedido(cliente, datos, items, total);
 }
 
 export async function crearPedido(datos: NuevoPedido): Promise<PedidoCreado> {
